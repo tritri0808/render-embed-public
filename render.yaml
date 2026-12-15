@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: gas-qr-scanner-embed
+    runtime: static
+    buildCommand: ""
+    staticPublishPath: ./render-embed/public
+    headers:
+      - path: /*
+        name: Permissions-Policy
+        value: camera=*, microphone=*
+      - path: /*
+        name: Cache-Control
+        value: no-cache
