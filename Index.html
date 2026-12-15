@@ -375,8 +375,14 @@
         <div class="sub-actions">
           <button type="button" class="btn hidden" id="switchBtn">Đổi cam</button>
           <button type="button" class="btn hidden" id="torchBtn">Flash</button>
-          <button type="button" class="btn" id="fileBtn">Quét từ ảnh</button>
-          <input type="file" id="fileInput" accept="image/*" class="hidden" />
+          <button type="button" class="btn" id="fileBtn">Chụp / chọn ảnh</button>
+          <input
+            type="file"
+            id="fileInput"
+            accept="image/*"
+            capture="environment"
+            class="hidden"
+          />
         </div>
 
         <div class="toast" id="toast">Sẵn sàng quét mã và đẩy lên Google Sheet.</div>

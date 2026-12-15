@@ -1,6 +1,6 @@
 /**
  * Web App quét mã QR / Barcode và đẩy dữ liệu trực tiếp vào Google Sheets.
- * Triển khai cùng với file Index.html trong Google Apps Script.
+ * Hỗ trợ cả API JSON cho trang Render (doPost/doGet?action=recent) lẫn HtmlService (google.script.run).
  */
 
 var CONFIG = {
@@ -16,9 +16,40 @@ var CONFIG = {
 };
 
 /**
- * Phục vụ giao diện Web App tối ưu cho trình duyệt điện thoại.
+ * Tạo phản hồi JSON chuẩn ContentService cho fetch() từ bên ngoài.
+ * @param {Object} obj
+ * @return {GoogleAppsScript.Content.TextOutput}
  */
-function doGet() {
+function jsonResponse_(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(
+    ContentService.MimeType.JSON
+  );
+}
+
+/**
+ * GET:
+ * - ?action=recent&limit=6 -> trả JSON lịch sử gần đây cho frontend trên Render.
+ * - Mặc định -> trả về giao diện Index.html (dùng google.script.run).
+ * @param {GoogleAppsScript.Events.DoGet=} e
+ */
+function doGet(e) {
+  if (e && e.parameter && e.parameter.action === 'recent') {
+    try {
+      var data = getRecentScans(e.parameter.limit);
+      return jsonResponse_({
+        ok: true,
+        sheetName: data.sheetName,
+        userEmail: data.userEmail,
+        items: data.items
+      });
+    } catch (err) {
+      return jsonResponse_({
+        ok: false,
+        error: err && err.message ? err.message : String(err)
+      });
+    }
+  }
+
   return HtmlService.createHtmlOutputFromFile('Index')
     .setTitle('Quét mã QR / Barcode')
     .addMetaTag(
@@ -26,6 +57,28 @@ function doGet() {
       'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no'
     )
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+}
+
+/**
+ * POST: Nhận payload JSON (gửi dạng text/plain để tránh CORS preflight) từ Render và ghi vào Sheet.
+ * @param {GoogleAppsScript.Events.DoPost} e
+ * @return {GoogleAppsScript.Content.TextOutput}
+ */
+function doPost(e) {
+  try {
+    var raw = e && e.postData && e.postData.contents ? e.postData.contents : '';
+    if (!raw) {
+      throw new Error('Không nhận được dữ liệu POST.');
+    }
+    var payload = JSON.parse(raw);
+    var saved = saveScan(payload);
+    return jsonResponse_(saved);
+  } catch (err) {
+    return jsonResponse_({
+      ok: false,
+      error: err && err.message ? err.message : String(err)
+    });
+  }
 }
 
 /**
@@ -101,7 +154,7 @@ function getCurrentUserEmail_() {
 }
 
 /**
- * Lưu một lượt quét mã vào Google Sheet. Được gọi từ client qua google.script.run.
+ * Lưu một lượt quét mã vào Google Sheet.
  * @param {{code: string, format?: string, scanner?: string, note?: string}} payload
  * @return {Object}
  */
